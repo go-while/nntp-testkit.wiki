@@ -29,6 +29,8 @@ A deadline of 0 is the hang guard (`NNTP_TEST_DEADLINE`, default 60s).
 | `Send(raw)` | raw bytes, nothing added: for pipelining and POST payloads |
 | `ReadLine()`, `ReadStatus()`, `ReadGreeting()` | one line, one status line, the greeting |
 | `ExpectNoPending(d)` | nothing may arrive within `d` |
+| `Compress()` / `TryCompress()` | send `COMPRESS DEFLATE`; on `206` compress both directions (see below) |
+| `StartCompress()`, `Compressed()` | compress from now on without sending a command; whether compression is on |
 | `Close()` | safe to call twice, and on nil |
 
 `Cmd` does not check the code; compare it yourself, or use
@@ -69,3 +71,43 @@ consumes data and returns nil on timeout or EOF.
 
 With `c.Strict = false` a bare LF counts as a line end, like a lenient
 newsreader.
+
+## COMPRESS DEFLATE
+
+`c.Compress()` sends `COMPRESS DEFLATE` (RFC 8054) and, when the server
+answers `206`, compresses the connection in both directions from the end of
+the `206` line on. `TryCompress()` returns `(code, line, err)`: any other
+reply (`403`, `500`, `501`, `502`, `503`) is an error and the connection
+stays plain. After a test sent the command itself and read the `206`,
+`StartCompress()` does the switch alone.
+
+```go
+c := client.Dial(t, addr)
+c.Compress()             // 206, or the test fails
+c.Cmd("CAPABILITIES")    // sent compressed; the reply is inflated
+caps := c.ReadDotLines() // must not list COMPRESS DEFLATE any more
+if code, line := c.Cmd("COMPRESS DEFLATE"); code != 502 {
+	t.Errorf("second COMPRESS: %q, want 502", line)
+}
+```
+
+What stays the same and what to know:
+
+- Every `Send` and `Cmd` is deflated (raw DEFLATE, no zlib header) and
+  sync-flushed, so the server can decode each command at once.
+- Strict mode, `ReadDotLines`, `RawUntilDot` and `ExpectNoPending` work on
+  the inflated stream. An empty flush block inflates to nothing, so
+  `ExpectNoPending` still waits its time and returns nil.
+- The inflater passes on each byte as soon as it can be decoded, whatever
+  flush the server uses. INN's nnrpd ends each response with zlib's
+  `Z_PARTIAL_FLUSH`; Go's `compress/flate` reader holds such a response back
+  until more data comes, so a Go client built on it hangs on INN. The kit
+  has its own inflater for that reason.
+- The hang guard and other read deadlines apply to the inflated stream: a
+  timeout loses nothing, and the rest can still be read.
+- A server that closes the connection reads as `io.EOF`; corrupt compressed
+  data is an error wrapping `flate.CorruptInputError`.
+- To send bytes past the compressor (corrupt input for a server test),
+  keep `c.Conn` from before `Compress`.
+- The client doesn't stop a test from sending a second `COMPRESS`,
+  `STARTTLS` or `AUTHINFO`: RFC 8054 wants `502` for all of them.

@@ -7,10 +7,10 @@ answer only what you give them. The streaming and IHAVE peer is described on
 
 | Command | Replies |
 |---|---|
-| `CAPABILITIES` | `101`: VERSION 2, READER, LIST ACTIVE NEWSGROUPS OVERVIEW.FMT, NEWNEWS (not with `NoNewnews`), OVER MSGID (not with `NoOver`), POST (not with `ReaderOnly`), AUTHINFO USER (until logged in), IMPLEMENTATION fakeserver |
+| `CAPABILITIES` | `101`: VERSION 2, READER, LIST ACTIVE NEWSGROUPS OVERVIEW.FMT, NEWNEWS (not with `NoNewnews`), OVER MSGID (not with `NoOver`), POST (not with `ReaderOnly`), AUTHINFO USER (until logged in), COMPRESS DEFLATE (with `Compress`, after the login, while compression is off), IMPLEMENTATION fakeserver |
 | `MODE READER` | `200`, `201` with `ReaderOnly`; other MODE variants `501` |
 | `HELP` | `100` and the command list (without the commands `NoOver`, `NoXover` and `NoNewnews` turn off) |
-| `AUTHINFO USER u` / `PASS p` | `381`, then `281` or `481`; `482` for PASS without USER; `502` when no login is configured or it is done |
+| `AUTHINFO USER u` / `PASS p` | `381`, then `281` or `481`; `482` for PASS without USER; `502` when no login is configured or it is done (so also after COMPRESS) |
 | `LIST [ACTIVE [wildmat]]` | `215` "name high low y\|n" |
 | `LIST NEWSGROUPS [wildmat]` | `215` "name&lt;TAB&gt;description" |
 | `LIST OVERVIEW.FMT` | `215` and the fields; other LIST keywords `501` |
@@ -23,6 +23,7 @@ answer only what you give them. The streaming and IHAVE peer is described on
 | `NEWNEWS wildmat date time [GMT]` | `230`, the Message-IDs of the articles in matching groups whose `Arrived` is at or after that time (always UTC); each ID once, in group name order and by number; `503` when a matching generated group spans more numbers than its limit; `500` with `NoNewnews` |
 | `DATE` | `111 yyyymmddhhmmss` (UTC) |
 | `POST` | `340`, then `240` or `441`; `440` with `ReaderOnly` |
+| `COMPRESS alg` | with `Compress` (else `500`): `206`, then both directions compressed (RFC 8054); `501` for a missing or bad algorithm name; `502` while compression is on; `503` for an algorithm other than DEFLATE; `480` before a required login (see [Fake Server](Fake-Server#compress-deflate)) |
 | `QUIT` | `205`, then the connection is closed |
 
 - Ranges are `n`, `n-` and `n-m`.
@@ -38,12 +39,12 @@ answer only what you give them. The streaming and IHAVE peer is described on
   AUTHINFO, DATE and QUIT gets `480` until the login succeeds.
 
 `StoreOptions` change several of these replies: `ListgroupRange`, `NoOver`,
-`NoXover`, `NoNewnews`, `EmptyOverReply`, `MaxOverRange`, `GroupNumbers`, `OverviewFields` (see
+`NoXover`, `NoNewnews`, `EmptyOverReply`, `MaxOverRange`, `GroupNumbers`, `OverviewFields`, `Compress`, `CompressOutputOnly` (see
 [Store and Groups](Store-and-Groups#storeoptions)). [[Faults]] can replace any reply.
 
 ## Not implemented
 
-IHAVE, XHDR, HDR, XPAT, LIST HEADERS, LIST ACTIVE.TIMES, STARTTLS and
-COMPRESS get `500` from the Store server. A test that needs one of them can
+IHAVE, XHDR, HDR, XPAT, LIST HEADERS, LIST ACTIVE.TIMES and STARTTLS get
+`500` from the Store server, and so does COMPRESS without `Compress`. A test that needs one of them can
 use a Handler; `PeerHandler` answers IHAVE (see
 [Fake Server](Fake-Server#ihave)).

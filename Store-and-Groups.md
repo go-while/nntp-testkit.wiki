@@ -212,6 +212,8 @@ st.AddArticle("alt.test", fakeserver.Article{MessageID: "<new@example.invalid>"}
 | `MaxOverRange` | the largest OVER/XOVER range; an open range ends at `High` |
 | `OverRangeTooLarge` | the reply to a larger range; when nil, only the records of its first `MaxOverRange` numbers |
 | `OverviewFields` | `func(conn int, group string, fields []string) []string` changes the fields of every OVER/XOVER line before they are joined (since v0.5.0); see below |
+| `Compress` | offer COMPRESS DEFLATE (RFC 8054); see [Fake Server](Fake-Server#compress-deflate) |
+| `CompressOutputOnly` | offer it, but compress only the server's output and read the client's commands uncompressed: a half implementation, for client tests |
 
 `st.HighestExisting` is a ready-made `GroupNumbers`: it reports the highest
 existing number as `High`, like servers whose last number goes down when

@@ -27,6 +27,11 @@ The faults apply in this order: `Delay`; `OverrideLine`, else `Override`;
 with `LineDelay` between lines; then `Endless`. `Drip`, `LineDelay` and
 `Endless` stop at the Deadline and close the connection.
 
+On a compressed connection (COMPRESS DEFLATE) every fault works on the
+inflated stream: each write is deflated and flushed on its own, so a `Drip`
+byte or a `LineDelay` line reaches the client by itself, and a reply cut by
+`DropInMultiline` or `CloseAfter` ends at a flush.
+
 For POST the faults apply to the first reply (the 340). An `Override` for
 POST that doesn't start with `340` is final: no article is read.
 

@@ -34,6 +34,7 @@ s := fakeserver.New(t, fakeserver.Options{
 | `Reply` | the reply lines (CRLF is added) |
 | `Hang` | never reply again; the connection is held until the server closes |
 | `CloseAfter` | close the connection after the reply |
+| `Compress` | after the reply (e.g. `206 Compression active`), compress the connection (COMPRESS DEFLATE) |
 
 A line that doesn't match the current step gets
 `500 fakeserver: unexpected <line>` and goes into `s.Mismatches()`. After
@@ -62,8 +63,10 @@ s := fakeserver.New(t, fakeserver.Options{Handler: func(c *fakeserver.Conn) {
 ```
 
 `Conn` has `ReadLine`, `WriteLines`, `ReadDotBlock`, `Raw` (the
-`net.Conn`), `Server` and `ID` (the accept order, from 1). [[Faults]] don't
-apply to your own handler.
+`net.Conn`), `Server` and `ID` (the accept order, from 1), and
+`StartCompress`, `StartCompressOutputOnly` and `Compressed` (see
+[COMPRESS DEFLATE](#compress-deflate)). [[Faults]] don't apply to your own
+handler.
 
 ### Store
 
@@ -131,6 +134,56 @@ if _, err := c.ReadGreeting(); err != nil {
 For a server under test that should reject the certificate, don't give it
 the pool. The kit has no STARTTLS.
 
+## COMPRESS DEFLATE
+
+RFC 8054 compression, opt-in:
+
+| Where | How |
+|---|---|
+| Store server | `StoreOpts.Compress: true` |
+| Streaming peer | `PeerOptions.Compress: true` |
+| Script | a step with `Reply: []string{"206 Compression active"}, Compress: true` |
+| Your Handler | write the `206`, then call `c.StartCompress()` |
+
+From the end of the `206` line on, both directions are compressed. Every
+write (each reply, every fault, `c.Raw().Write`) is deflated and
+sync-flushed. The client's stream is inflated as it arrives, whatever flush
+the client uses, so `Lines()`, `Counts()`, `Articles()` and `Mismatches()`
+record the commands as the client wrote them. Corrupt compressed input
+closes the connection, as the RFC says. All [[Faults]] work on a compressed
+connection.
+
+The Store server and the peer:
+
+| Command | Reply |
+|---|---|
+| `CAPABILITIES` | lists `COMPRESS DEFLATE` while compression is off (after the login, when one is required), not once it is on |
+| `COMPRESS DEFLATE` | `206 Compression active` |
+| `COMPRESS` without or with a bad algorithm name (names are upper case, so `deflate` is bad) | `501` |
+| `COMPRESS SHRINK` (another algorithm) | `503 Compression algorithm not supported` |
+| `COMPRESS` with any valid name while compression is on | `502 Compression already active` |
+| `COMPRESS` before a required login | `480` |
+| `AUTHINFO` once compression is on | `502` |
+
+The Store server starts compression when the status line it wrote for
+COMPRESS, after the faults, is a `206`. So `Faults.Override`
+`"COMPRESS": {"403 Unable to activate compression"}` is a server that
+cannot compress, and `{}` one that never answers.
+
+### A half implementation
+
+`StoreOpts.CompressOutputOnly` (or `PeerOptions.CompressOutputOnly`, or
+`c.StartCompressOutputOnly()` in a Handler) offers COMPRESS, answers `206`
+and compresses what it writes, but reads the client's bytes without
+inflating them, as a server that only ever compresses its responses. A
+client that compresses its commands, as RFC 8054 requires, gets no answer
+(its compressed bytes rarely hold a line end) or `500` for a binary line;
+the strict client shows that as a timeout or a `500` to its command.
+
+Bytes a client pipelines behind `COMPRESS DEFLATE` (the RFC forbids that)
+are inflated too, so plain text there is corrupt input and closes the
+connection. INN's nnrpd reads such bytes as plain commands instead.
+
 ## Authentication
 
 - Store mode: `StoreOpts.User` and `Pass` require `AUTHINFO USER/PASS`;
@@ -171,6 +224,7 @@ c.Cmd("CHECK <busy@example.invalid>") // 431, then 238 the next time
 | `NoStream` | a peer without streaming: MODE STREAM gets 501, CHECK and TAKETHIS 500, CAPABILITIES has no STREAMING |
 | `StallModeStream` | wait this long before the first MODE STREAM reply |
 | `OnArticle` | called with each accepted article (raw, still dot-stuffed lines), before the 239 or 235 |
+| `Compress`, `CompressOutputOnly` | COMPRESS DEFLATE as in the Store server (see [COMPRESS DEFLATE](#compress-deflate)); AUTHINFO gets 502 once it is on. innd has no COMPRESS, INN's nnrpd has |
 
 The handler keeps `Have` and the 431 and 436 deferrals across the
 connections of a server. Read `Have` from the test only after `s.Close()`.
