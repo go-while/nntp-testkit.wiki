@@ -30,6 +30,10 @@ with `LineDelay` between lines; then `Endless`. `Drip`, `LineDelay` and
 For POST the faults apply to the first reply (the 340). An `Override` for
 POST that doesn't start with `340` is final: no article is read.
 
+`PeerHandler` is a Handler, so faults don't apply to it; its own options
+(`Defer431Once`, `Defer436Once`, `Reject`, `NoStream`, `StallModeStream`)
+make it misbehave (see [Fake Server](Fake-Server#streaming-peer)).
+
 ## Examples
 
 Several faults at once:
@@ -67,6 +71,18 @@ s := fakeserver.New(t, fakeserver.Options{
 The first OVER is answered, the second gets `480`, and after a new AUTHINFO
 the next OVER is answered again. Without `User` and `Pass` a `480` changes
 nothing.
+
+### A server with NEWNEWS turned off
+
+INN answers NEWNEWS with `502` when its access configuration doesn't allow
+it; `StoreOptions.NoNewnews` gives the `500` of a server that doesn't know
+the command:
+
+```go
+Faults: fakeserver.Faults{
+	Override: map[string][]string{"NEWNEWS": {"502 NEWNEWS command disabled by administrator"}},
+},
+```
 
 ### Stalls
 

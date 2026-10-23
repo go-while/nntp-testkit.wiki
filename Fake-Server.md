@@ -138,12 +138,16 @@ the pool. The kit has no STARTTLS.
   `480` before it. A `480` written later ends the login, like a login that
   timed out (see [Faults](Faults#a-login-that-expires)).
 - Script mode: script the AUTHINFO lines like any others.
-- Streaming peer: `PeerOptions.User` and `Pass`.
+- Streaming peer: `PeerOptions.User` and `Pass`. CHECK, TAKETHIS and IHAVE
+  get `480` before the login (TAKETHIS after its article, IHAVE at once,
+  without a `335`).
 
 ## Streaming peer
 
-`PeerHandler` answers like a feeding peer (RFC 4644): CAPABILITIES, MODE
-STREAM, MODE READER, AUTHINFO, CHECK, TAKETHIS and QUIT.
+`PeerHandler` answers like a transit peer that is fed articles, as innd
+is: CAPABILITIES (VERSION 2, IHAVE, READER, STREAMING), MODE STREAM, MODE
+READER, AUTHINFO, CHECK and TAKETHIS (RFC 4644), IHAVE (RFC 3977 6.3.2) and
+QUIT. Anything else gets `500`.
 
 ```go
 peer := &fakeserver.PeerOptions{
@@ -159,11 +163,54 @@ c.Cmd("CHECK <busy@example.invalid>") // 431, then 238 the next time
 
 | PeerOptions field | Effect |
 |---|---|
-| `User`, `Pass` | require AUTHINFO; CHECK and TAKETHIS get 480 before it |
-| `Have` | message-IDs the peer has (CHECK 438, TAKETHIS 439); a TAKETHIS that gets 239 adds its ID |
+| `User`, `Pass` | require AUTHINFO; CHECK, TAKETHIS and IHAVE get 480 before it |
+| `Have` | message-IDs the peer has (CHECK 438, TAKETHIS 439, IHAVE 435); a TAKETHIS that gets 239 or an IHAVE that gets 235 adds its ID |
 | `Defer431Once` | CHECK of these IDs gets 431 the first time |
-| `StallModeStream` | wait this long before the first `203` reply |
-| `OnArticle` | called with each accepted article, before the 239 |
+| `Defer436Once` | IHAVE of these IDs gets 436 the first time, as the first reply: no article is sent |
+| `Reject` | these articles are refused once they are read, every time, as a content filter does: CHECK 238, TAKETHIS 439, IHAVE 335 then 437. They are not added to `Have` and `OnArticle` is not called |
+| `NoStream` | a peer without streaming: MODE STREAM gets 501, CHECK and TAKETHIS 500, CAPABILITIES has no STREAMING |
+| `StallModeStream` | wait this long before the first MODE STREAM reply |
+| `OnArticle` | called with each accepted article (raw, still dot-stuffed lines), before the 239 or 235 |
 
-The handler keeps `Have` and the 431 deferrals across the connections of a
-server. Read `Have` from the test only after `s.Close()`.
+The handler keeps `Have` and the 431 and 436 deferrals across the
+connections of a server. Read `Have` from the test only after `s.Close()`.
+
+### IHAVE
+
+IHAVE works with and without MODE STREAM, the way innd answers it:
+
+| Situation | Reply |
+|---|---|
+| not logged in | `480`, at once (the client sends no article) |
+| the ID is not `<...>` without spaces | `435` (innd's answer; RFC 3977 would allow `501`) |
+| the peer has the ID | `435 Duplicate` |
+| the ID is in `Defer436Once`, first offer | `436 Retry later` |
+| otherwise | `335 Send it`; after the article `235`, or `437` when the ID is in `Reject` (or another connection delivered it meanwhile) |
+
+innd sends `436` before the transfer when it is paused or the article is
+arriving on another connection, and `437` only after it has read the
+article; the peer does the same. Every IHAVE article is recorded in
+`s.Articles()`.
+
+```go
+peer := &fakeserver.PeerOptions{
+	Have:   map[string]bool{"<old@example.invalid>": true},
+	Reject: map[string]bool{"<spam@example.invalid>": true},
+}
+s := fakeserver.New(t, fakeserver.Options{Handler: fakeserver.PeerHandler(peer)})
+c := client.Dial(t, s.Addr())
+c.Cmd("IHAVE <old@example.invalid>")  // 435
+c.Cmd("IHAVE <new@example.invalid>")  // 335
+c.Send("Message-ID: <new@example.invalid>\r\n\r\nbody\r\n.\r\n")
+c.ReadStatus()                        // 235
+```
+
+### A peer without streaming
+
+innfeed and innxmit send MODE STREAM first and fall back to IHAVE when the
+peer refuses it. `NoStream: true` makes the peer refuse it as innd with
+streaming turned off does: MODE STREAM gets `501 Unknown MODE variant`,
+CAPABILITIES lists no STREAMING, and CHECK and TAKETHIS are unknown
+commands (`500`). The peer doesn't read an article after such a TAKETHIS:
+its lines are read as commands and each gets `500`, as on innd. IHAVE
+works as usual.

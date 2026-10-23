@@ -19,6 +19,10 @@ NewsCache runs its server against them in
 | Several upstream servers with their own numbers for the same group | two servers, each with its own `Store` (example below) |
 | Old LISTGROUP without ranges (RFC 977/2980) | `ListgroupRange: "reject"` (501) or `"ignore"` (whole group) |
 | Only OVER, or only XOVER | `NoXover`, `NoOver` |
+| No NEWNEWS | `NoNewnews` (500), or INN's 502 with `Faults.Override` `"NEWNEWS"` |
+| A transit peer without streaming (innfeed and innxmit fall back to IHAVE) | `PeerOptions.NoStream` (see [Fake Server](Fake-Server#a-peer-without-streaming)) |
+| A peer that refuses articles after reading them (a content filter) | `PeerOptions.Reject` (TAKETHIS 439, IHAVE 437) |
+| A peer that is busy for a moment | `PeerOptions.Defer431Once` (CHECK 431), `Defer436Once` (IHAVE 436) |
 | 420, or an empty 224, for a range without articles | `EmptyOverReply` |
 | OVER replies capped at N records, whatever the range | `MaxOverRange` |
 | An error for too large a range | `MaxOverRange` with `OverRangeTooLarge` |
@@ -102,7 +106,8 @@ side of the server under test, not in the fake server.
 
 - **OVER lines in another field order** without an `OverviewFields`
   function: `OverviewFmt` only changes the LIST OVERVIEW.FMT answer.
-- **STARTTLS, COMPRESS, XHDR, HDR, IHAVE** in the Store server.
+- **STARTTLS, COMPRESS, XHDR, HDR, IHAVE** in the Store server (IHAVE is
+  answered by `PeerHandler`).
 
 When a test needs a behaviour that isn't here, add it to the kit (see
 [Development](Development#adding-a-behaviour)).

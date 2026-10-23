@@ -19,6 +19,7 @@ says what to do once Go 1.28 is out.
 
 | Version | Date | Changes |
 |---|---|---|
+| Unreleased | | `PeerHandler` answers IHAVE (`435`, `436` with `PeerOptions.Defer436Once`, `335` then `235`/`437`); `PeerOptions.Reject` (TAKETHIS 439, IHAVE 437 after the article) and `NoStream` (MODE STREAM 501, CHECK/TAKETHIS 500); CAPABILITIES of the peer lists IHAVE. Store mode: NEWNEWS over the new `Article.Arrived`, `StoreOptions.NoNewnews`; HELP leaves out the commands `NoOver`, `NoXover` and `NoNewnews` turn off |
 | **v0.5.0** | 2026-10-23 | Generated groups: `Store.AddGenerated` with a `Generator` (articles made on demand, never stored, 10^7 and more), `SetGeneratedHigh`, `NumbersIn`, `GenLimit`, `GeneratedArticle`, `DefaultGenLimit`; `StoreOptions.OverviewFields` (overview records out of step with the articles); `proc.Options.Ulimit` (resource limits for the process: few file descriptors, a file size limit) |
 | **v0.4.1** | 2026-10-22 | A `480` written to a logged-in connection (also one from `Faults.Override`) ends its login, so the client must send AUTHINFO again, as after a login that timed out |
 | **v0.4.0** | 2026-10-22 | Behaviours of real servers: `Store.RemoveArticle`, `Expire`, `Cancel` (the high-water mark stays), `HighestExisting`; `StoreOptions.GroupNumbers`, `ListgroupRange`, `NoOver`, `NoXover`, `EmptyOverReply`, `MaxOverRange`, `OverRangeTooLarge`; `Options.MaxConns` and `MaxConnsGreeting`; `Conn.ID`; faults `LineDelay`, `OverrideFrom`, `OverrideTimes` |

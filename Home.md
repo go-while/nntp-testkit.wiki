@@ -36,7 +36,7 @@ go get github.com/go-while/nntp-testkit@latest
 | Page | What it covers |
 |---|---|
 | [[Getting Started]] | Install, a first test, the hang guard, testing a server binary |
-| [[Fake Server]] | Script, Handler and Store mode, options, what the server records, TLS, the streaming peer |
+| [[Fake Server]] | Script, Handler and Store mode, options, what the server records, TLS, the streaming and IHAVE peer |
 | [[Store and Groups]] | Groups, articles, numbering, expiry and cancels, generated groups of any size, `StoreOptions` |
 | [[NNTP Commands]] | The commands the Store server answers, and its reply codes |
 | [[Faults]] | Delays, overrides, cut and slow replies, endless replies |

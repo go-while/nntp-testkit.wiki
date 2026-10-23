@@ -41,6 +41,7 @@ type Article struct {
 	Headers   []string // "Name: value", without CRLF
 	Body      []string // without CRLF and without dot-stuffing
 	Date      time.Time
+	Arrived   time.Time // when it reached the server, for NEWNEWS
 }
 ```
 
@@ -50,7 +51,9 @@ type Article struct {
   numbers work: binary groups above 6×10^10 can be set up directly.
 - A missing Message-ID is taken from the header, else generated as
   `<number.group@fakeserver.invalid>`.
-- A zero `Date` becomes now.
+- A zero `Date` becomes now, and so does a zero `Arrived`. Set `Arrived`
+  to date an article for NEWNEWS; it is independent of `Date` and of the
+  Date header, as INN's arrival time is. Each crossposted copy has its own.
 - A group that doesn't exist is created.
 - To crosspost, call `AddArticle` once per group.
 - Test-setup mistakes panic: an empty group name, a negative or taken
@@ -125,11 +128,14 @@ st.Expire("alt.binaries.huge", 1000)                 // Low is now 1000
   `poster@generated.invalid`, Subject `generated article n in group`,
   Message-ID `<n.group@fakeserver.invalid>`, Date 2020-01-01 plus `n`
   seconds, one body line. The same `n` always gives the same article.
+  A generated article without an `Arrived` arrived at its `Date`.
 - `Count` is `High-Low+1`, holes included, like the estimate of a real
   server.
 - A request that spans more numbers than `Limit` gets
   `503 fakeserver: ...` instead of a reply the test can't hold. A client
-  that asks for the whole of a huge group shows up as an error.
+  that asks for the whole of a huge group shows up as an error. NEWNEWS
+  looks at a matching generated group whole, so it gets the `503` too when
+  the group spans more than `Limit`, whatever the time asked for.
 - GROUP, LIST, ARTICLE by number or Message-ID, NEXT, LAST and OVER, XOVER
   and LISTGROUP with a range work as for stored articles.
 - `Expire` raises `Low`; `SetGeneratedHigh(group, high)` moves `High` (new
@@ -162,7 +168,32 @@ st.AddGenerated("alt.holes", "", fakeserver.Generator{
 POST checks the article (Newsgroups, Subject and From required, a new
 Message-ID in `<...>`), records it with `AddPosted`, and files it into each
 group of its Newsgroups header. `Posted()` returns what was posted;
-`Articles()` on the server has the raw wire lines.
+`Articles()` on the server has the raw wire lines. A posted article's
+`Arrived` is the time it was posted, whatever its Date header says.
+
+## NEWNEWS
+
+`NEWNEWS wildmat date time [GMT]` lists the Message-IDs of the articles in
+the groups the wildmat matches whose `Arrived` is at or after the time, as
+nntpget asks for them:
+
+```go
+st := fakeserver.NewStore()
+st.AddArticle("alt.test", fakeserver.Article{
+	MessageID: "<old@example.invalid>",
+	Arrived:   time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC),
+})
+st.AddArticle("alt.test", fakeserver.Article{MessageID: "<new@example.invalid>"}) // arrives now
+// NEWNEWS alt.* 20260101 000000 GMT → 230, <new@example.invalid>, .
+```
+
+- Each Message-ID is listed once (a crossposted article where it is first
+  found), in group name order and by number within a group.
+- The time is always UTC, with or without `GMT`.
+- Many servers turn NEWNEWS off: `StoreOptions.NoNewnews` makes it an
+  unknown command (`500`, not in CAPABILITIES or HELP). INN answers
+  `502 NEWNEWS command disabled by administrator` instead; use
+  `Faults.Override` `"NEWNEWS"` for that.
 
 ## StoreOptions
 
@@ -175,7 +206,8 @@ group of its Newsgroups header. `Posted()` returns what was posted;
 | `OverviewFmt` | the LIST OVERVIEW.FMT answer. It doesn't change the OVER lines |
 | `GroupNumbers` | `func(conn int, g Group) Group`: the numbers GROUP, LISTGROUP and LIST ACTIVE report, per connection. The articles served stay the stored ones |
 | `ListgroupRange` | `"reject"`: 501 for `LISTGROUP group range`; `"ignore"`: the whole group whatever the range |
-| `NoOver`, `NoXover` | that command is unknown (500); `NoOver` also drops `OVER MSGID` from CAPABILITIES |
+| `NoOver`, `NoXover` | that command is unknown (500, not in HELP); `NoOver` also drops `OVER MSGID` from CAPABILITIES |
+| `NoNewnews` | NEWNEWS is unknown (500) and not in CAPABILITIES or HELP |
 | `EmptyOverReply` | the reply to an OVER/XOVER range without articles, instead of 423 |
 | `MaxOverRange` | the largest OVER/XOVER range; an open range ends at `High` |
 | `OverRangeTooLarge` | the reply to a larger range; when nil, only the records of its first `MaxOverRange` numbers |
