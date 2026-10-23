@@ -1,0 +1,32 @@
+# Releases and Versioning
+
+Releases are git tags `vX.Y.Z` on `main`
+([tags](https://github.com/go-while/nntp-testkit/tags)). Use one with
+`go get github.com/go-while/nntp-testkit@v0.4.1`, or `@latest`.
+
+The kit is below 1.0. So far a minor version (0.x.0) added API or raised
+the Go minimum, and the one patch version (v0.4.1) changed behaviour only.
+Raising the Go minimum needs a new minor version.
+
+## Go versions
+
+`go.mod` says `go 1.26.0`. CI ([test.yml](https://github.com/go-while/nntp-testkit/blob/main/.github/workflows/test.yml))
+runs Go `oldstable` and `stable` on Linux and macOS, today 1.26 and 1.27.
+Windows is not tested: `proc` sends Unix signals. [NOTES.md](https://github.com/go-while/nntp-testkit/blob/main/NOTES.md)
+says what to do once Go 1.28 is out.
+
+## Changes
+
+| Version | Date | Changes |
+|---|---|---|
+| **v0.4.1** | 2026-10-22 | A `480` written to a logged-in connection (also one from `Faults.Override`) ends its login, so the client must send AUTHINFO again, as after a login that timed out |
+| **v0.4.0** | 2026-10-22 | Behaviours of real servers: `Store.RemoveArticle`, `Expire`, `Cancel` (the high-water mark stays), `HighestExisting`; `StoreOptions.GroupNumbers`, `ListgroupRange`, `NoOver`, `NoXover`, `EmptyOverReply`, `MaxOverRange`, `OverRangeTooLarge`; `Options.MaxConns` and `MaxConnsGreeting`; `Conn.ID`; faults `LineDelay`, `OverrideFrom`, `OverrideTimes` |
+| **v0.3.0** | 2026-10-22 | Faults `OverrideLine`, `Drip`, `Endless` and `LongLine` |
+| **v0.2.0** | 2026-10-21 | Go 1.26 minimum; CI on Linux and macOS |
+| **v0.1.0** | 2026-10-17 | First release: `client` (strict mode), `fakeserver` (Script, Handler and Store mode, faults, TLS, streaming peer), `proc`, the `conformance` stub |
+
+## Users
+
+| Project | Uses |
+|---|---|
+| [NewsCache](https://github.com/go-while/NewsCache) | `tests/e2e` pins a version in its `go.mod` (v0.4.1 since 2026-10-22) |
