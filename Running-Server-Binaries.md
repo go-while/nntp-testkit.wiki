@@ -76,6 +76,7 @@ the system allows one.
 | `Pid()`, `Signal(sig)` | e.g. SIGHUP to make the server reload |
 | `Stop()` | SIGTERM, SIGKILL after `StopTimeout`, then wait; safe to call twice |
 | `Wait()` | the exit error, once; bounded by the Deadline |
+| `Done()` | a channel closed once the process exited: a bounded wait (select with a timer) that, unlike `Wait`, never stops it |
 | `Stderr()` | output captured so far |
 
 When the test ends, the process is stopped. When the test failed, its

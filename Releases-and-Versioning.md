@@ -2,7 +2,7 @@
 
 Releases are git tags `vX.Y.Z` on `main`
 ([tags](https://github.com/go-while/nntp-testkit/tags)). Use one with
-`go get github.com/go-while/nntp-testkit@v0.5.0`, or `@latest`.
+`go get github.com/go-while/nntp-testkit@v0.6.0`, or `@latest`.
 
 The kit is below 1.0. So far a minor version (0.x.0) added API or raised
 the Go minimum, and the one patch version (v0.4.1) changed behaviour only.
@@ -19,7 +19,7 @@ says what to do once Go 1.28 is out.
 
 | Version | Date | Changes |
 |---|---|---|
-| Unreleased | | `PeerHandler` answers IHAVE (`435`, `436` with `PeerOptions.Defer436Once`, `335` then `235`/`437`); `PeerOptions.Reject` (TAKETHIS 439, IHAVE 437 after the article) and `NoStream` (MODE STREAM 501, CHECK/TAKETHIS 500); CAPABILITIES of the peer lists IHAVE. Store mode: NEWNEWS over the new `Article.Arrived`, `StoreOptions.NoNewnews`; HELP leaves out the commands `NoOver`, `NoXover` and `NoNewnews` turn off |
+| **v0.6.0** | 2026-10-23 | `PeerHandler` answers IHAVE (`435`, `436` with `PeerOptions.Defer436Once`, `335` then `235`/`437`); `PeerOptions.Reject` (TAKETHIS 439, IHAVE 437 after the article) and `NoStream` (MODE STREAM 501, CHECK/TAKETHIS 500); CAPABILITIES of the peer lists IHAVE. Store mode: NEWNEWS over the new `Article.Arrived`, `StoreOptions.NoNewnews`; HELP leaves out the commands `NoOver`, `NoXover` and `NoNewnews` turn off; `proc.Process.Done()`, a channel closed once the process exited (a bounded wait that never stops it) |
 | **v0.5.0** | 2026-10-23 | Generated groups: `Store.AddGenerated` with a `Generator` (articles made on demand, never stored, 10^7 and more), `SetGeneratedHigh`, `NumbersIn`, `GenLimit`, `GeneratedArticle`, `DefaultGenLimit`; `StoreOptions.OverviewFields` (overview records out of step with the articles); `proc.Options.Ulimit` (resource limits for the process: few file descriptors, a file size limit) |
 | **v0.4.1** | 2026-10-22 | A `480` written to a logged-in connection (also one from `Faults.Override`) ends its login, so the client must send AUTHINFO again, as after a login that timed out |
 | **v0.4.0** | 2026-10-22 | Behaviours of real servers: `Store.RemoveArticle`, `Expire`, `Cancel` (the high-water mark stays), `HighestExisting`; `StoreOptions.GroupNumbers`, `ListgroupRange`, `NoOver`, `NoXover`, `EmptyOverReply`, `MaxOverRange`, `OverRangeTooLarge`; `Options.MaxConns` and `MaxConnsGreeting`; `Conn.ID`; faults `LineDelay`, `OverrideFrom`, `OverrideTimes` |
@@ -32,3 +32,4 @@ says what to do once Go 1.28 is out.
 | Project | Uses |
 |---|---|
 | [NewsCache](https://github.com/go-while/NewsCache) | `tests/e2e` pins a version in its `go.mod` (v0.5.0 since its PR #70, 2026-10-23) |
+| [INN fork](https://github.com/go-while/inn/tree/e2e) | `tests/e2e`: end-to-end tests of innd, nnrpd, innfeed, innxmit, getlist and pullnews (v0.6.0) |
