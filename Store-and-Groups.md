@@ -54,7 +54,9 @@ type Article struct {
 - A group that doesn't exist is created.
 - To crosspost, call `AddArticle` once per group.
 - Test-setup mistakes panic: an empty group name, a negative or taken
-  number, a `MessageID` that differs from the Message-ID header.
+  number, a `MessageID` that differs from the Message-ID header, a
+  generated group (see below). For an overview record whose Message-ID
+  differs from the article's, use `StoreOptions.OverviewFields`.
 
 When served, an article gets `Message-ID`, `Date` and `Newsgroups` (every
 group it is filed in) headers if it lacks them. `a.WithDefaults(group)`
@@ -90,6 +92,71 @@ st.RemoveArticle("alt.binaries.test", n)
 | `Expire(group, below)` | remove every article numbered below `below`; returns how many |
 | `Cancel(id)` | remove the article from every group it is in; returns how many |
 
+## Generated groups
+
+Since v0.5.0 a group can be generated: its articles are made when a client
+asks for them and are never stored, so a group of 10^7 articles or more
+costs no memory. This is how a provider's big binary group looks.
+
+```go
+st := fakeserver.NewStore()
+st.AddGenerated("alt.binaries.huge", "ten million articles",
+	fakeserver.Generator{Low: 1, High: 10_000_000})
+s := fakeserver.New(t, fakeserver.Options{Store: st})
+
+c := client.Dial(t, s.Addr())
+c.Cmd("GROUP alt.binaries.huge") // 211 10000000 1 10000000 alt.binaries.huge
+c.Cmd("XOVER 9999901-10000000")  // 224 and 100 records
+over := c.ReadDotLines()
+code, line := c.Cmd("XOVER 1-") // 503: the range spans more than 100000 numbers
+
+st.SetGeneratedHigh("alt.binaries.huge", 10_000_050) // 50 new articles
+st.Expire("alt.binaries.huge", 1000)                 // Low is now 1000
+```
+
+| Generator field | Effect |
+|---|---|
+| `Low`, `High` | the numbers; every number between them exists unless `Article` says it is a hole |
+| `Article` | `func(group, n) (Article, bool)` makes article `n`; false makes `n` a hole. nil: `GeneratedArticle` |
+| `Lookup` | `func(id) (int64, bool)` maps a Message-ID to its number, for ARTICLE &lt;id&gt;, OVER &lt;id&gt; and `ByMessageID`. nil: IDs of the form `<n.group@fakeserver.invalid>` |
+| `Limit` | the most numbers one OVER, XOVER or LISTGROUP may span (holes count); 0 = `DefaultGenLimit` (100000), below 0 = no limit |
+
+- `GeneratedArticle(group, n)` is the default article: From
+  `poster@generated.invalid`, Subject `generated article n in group`,
+  Message-ID `<n.group@fakeserver.invalid>`, Date 2020-01-01 plus `n`
+  seconds, one body line. The same `n` always gives the same article.
+- `Count` is `High-Low+1`, holes included, like the estimate of a real
+  server.
+- A request that spans more numbers than `Limit` gets
+  `503 fakeserver: ...` instead of a reply the test can't hold. A client
+  that asks for the whole of a huge group shows up as an error.
+- GROUP, LIST, ARTICLE by number or Message-ID, NEXT, LAST and OVER, XOVER
+  and LISTGROUP with a range work as for stored articles.
+- `Expire` raises `Low`; `SetGeneratedHigh(group, high)` moves `High` (new
+  articles arrive, or a lower value removes the newest).
+- `NumbersIn(group, from, to)` returns the existing numbers in a range;
+  `Numbers` panics when the group spans more than the limit.
+  `GenLimit(group)` returns the limit (0 for a stored group).
+- `AddArticle` panics on a generated group; `RemoveArticle` and `Cancel`
+  find nothing there.
+- `AddGenerated` panics for an empty name, a group that already has stored
+  articles, `Low` below 1 or `High` below `Low`-1.
+
+A generator with holes and its own limit:
+
+```go
+st.AddGenerated("alt.holes", "", fakeserver.Generator{
+	Low: 1, High: 1_000_000,
+	Article: func(group string, n int64) (fakeserver.Article, bool) {
+		if n%10 == 0 {
+			return fakeserver.Article{}, false // every 10th number is a hole
+		}
+		return fakeserver.GeneratedArticle(group, n)
+	},
+	Limit: 5000,
+})
+```
+
 ## Posted articles
 
 POST checks the article (Newsgroups, Subject and From required, a new
@@ -112,6 +179,7 @@ group of its Newsgroups header. `Posted()` returns what was posted;
 | `EmptyOverReply` | the reply to an OVER/XOVER range without articles, instead of 423 |
 | `MaxOverRange` | the largest OVER/XOVER range; an open range ends at `High` |
 | `OverRangeTooLarge` | the reply to a larger range; when nil, only the records of its first `MaxOverRange` numbers |
+| `OverviewFields` | `func(conn int, group string, fields []string) []string` changes the fields of every OVER/XOVER line before they are joined (since v0.5.0); see below |
 
 `st.HighestExisting` is a ready-made `GroupNumbers`: it reports the highest
 existing number as `High`, like servers whose last number goes down when
@@ -128,3 +196,22 @@ LIST OVERVIEW.FMT): Subject, From, Date, Message-ID, References, `:bytes`,
 - `:bytes` is head and body with CRLF line ends plus the blank line between them; `:lines` the body lines.
 - Xref is the stored Xref header, else `Xref: fakeserver group:number ...`
   over every group the article is in.
+
+`StoreOptions.OverviewFields` gets the fields of each line (`fields[0]` is
+the article number, then the fields above; `conn` is the connection's ID)
+and returns the fields to send. It may change, drop or add fields. Use it
+for overview data out of step with the articles, such as a Message-ID that
+isn't the one in the article's header:
+
+```go
+StoreOpts: fakeserver.StoreOptions{
+	OverviewFields: func(conn int, group string, f []string) []string {
+		if f[0] == "2" {
+			f[4] = "<stale@example.invalid>" // the Message-ID field
+		}
+		return f
+	},
+},
+```
+
+The articles themselves stay as stored.

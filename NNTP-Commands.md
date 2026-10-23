@@ -27,11 +27,14 @@ answer only what you give them. The streaming peer is described on
 - Ranges are `n`, `n-` and `n-m`.
 - A wildmat takes `*`, `?`, comma lists and `!` negation.
 - An unknown command gets `500`; wrong arguments `501`.
+- In a generated group, an OVER, XOVER or LISTGROUP that spans more numbers
+  than the generator's limit gets `503 fakeserver: ...` (see
+  [Store and Groups](Store-and-Groups#generated-groups)).
 - With `User` or `Pass` set, every command except CAPABILITIES, MODE, HELP,
   AUTHINFO, DATE and QUIT gets `480` until the login succeeds.
 
 `StoreOptions` change several of these replies: `ListgroupRange`, `NoOver`,
-`NoXover`, `EmptyOverReply`, `MaxOverRange`, `GroupNumbers` (see
+`NoXover`, `EmptyOverReply`, `MaxOverRange`, `GroupNumbers`, `OverviewFields` (see
 [Store and Groups](Store-and-Groups#storeoptions)). [[Faults]] can replace any reply.
 
 ## Not implemented

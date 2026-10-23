@@ -13,7 +13,10 @@ NewsCache runs its server against them in
 | A group whose articles all expired | remove them all: `Low` = `High`+1, or report `211 0 0 0` with `GroupNumbers` |
 | The last number goes down (newest articles cancelled) | `GroupNumbers: st.HighestExisting` |
 | Frontends of a server farm that lag behind each other | `GroupNumbers` with a lower `High` on some connections |
-| Big article numbers (binary groups above 2^31, above 6×10^10) | `Article.Number` |
+| Big article numbers (binary groups above 2^31, above 6×10^10) | `Article.Number`, or a generated group with a high `Low` |
+| Very large groups (10^7 articles and more) | `Store.AddGenerated` (see [Store and Groups](Store-and-Groups#generated-groups)) |
+| An overview database out of step with the spool (a record's Message-ID isn't the article's) | `StoreOptions.OverviewFields` |
+| Several upstream servers with their own numbers for the same group | two servers, each with its own `Store` (example below) |
 | Old LISTGROUP without ranges (RFC 977/2980) | `ListgroupRange: "reject"` (501) or `"ignore"` (whole group) |
 | Only OVER, or only XOVER | `NoXover`, `NoOver` |
 | 420, or an empty 224, for a range without articles | `EmptyOverReply` |
@@ -25,7 +28,7 @@ NewsCache runs its server against them in
 | Connections cut in the middle of a reply | `DropInMultiline`, `CloseAfter` |
 | One failing article in a pipeline | `OverrideLine` (`"ARTICLE 2"`) |
 | Overlong lines, replies that never end | `LongLine`, `Endless` |
-| Another LIST OVERVIEW.FMT | `OverviewFmt` (the OVER lines keep the default order) |
+| Another LIST OVERVIEW.FMT | `OverviewFmt` (the OVER lines keep the default order; `OverviewFields` changes them) |
 
 ## Example
 
@@ -71,21 +74,35 @@ s := fakeserver.New(t, fakeserver.Options{
 st.Cancel("<5.alt.test@fakeserver.invalid>") // GROUP now says "211 4 1 4 alt.test"
 ```
 
-## Not covered yet (v0.4.1)
+Several upstream servers that carry the same group with their own numbers:
 
-- **Very large groups** (10^7 articles and more): the store keeps every
-  article in memory, so such groups can't be set up. Big *numbers* work.
-- **An overview record whose Message-ID differs from the article's
-  header**: the overview is built from the headers, and `AddArticle` panics
-  when the two IDs differ.
-- **Several upstream servers with different numbers for the same
-  article**: two servers with their own stores work, but there is no helper
-  that keeps them in step.
-- **OVER lines in another field order**: `OverviewFmt` only changes the
-  LIST OVERVIEW.FMT answer.
+```go
+a := fakeserver.NewStore()
+b := fakeserver.NewStore()
+for i := int64(1); i <= 4; i++ {
+	id := fmt.Sprintf("<%d@example.invalid>", i)
+	a.AddArticle("test.beta", fakeserver.Article{Number: i, MessageID: id})
+	b.AddArticle("test.beta", fakeserver.Article{Number: 100 + i, MessageID: id})
+}
+srvA := fakeserver.New(t, fakeserver.Options{Store: a}) // "211 4 1 4 test.beta"
+srvB := fakeserver.New(t, fakeserver.Options{Store: b}) // "211 4 101 104 test.beta"
+```
+
+NewsCache's [upstreams_test.go](https://github.com/go-while/NewsCache/blob/main/tests/e2e/upstreams_test.go)
+uses generated groups, `OverviewFields` and two servers like this.
+
+## Failures of the server under test
+
+A full disk, or a process without file descriptors left, happens on the
+side of the server under test, not in the fake server.
+`proc.Options.Ulimit` sets such limits for a server binary (see
+[Running Server Binaries](Running-Server-Binaries#resource-limits)).
+
+## Not covered yet (v0.5.0)
+
+- **OVER lines in another field order** without an `OverviewFields`
+  function: `OverviewFmt` only changes the LIST OVERVIEW.FMT answer.
 - **STARTTLS, COMPRESS, XHDR, HDR, IHAVE** in the Store server.
-- Failures on the side of the server under test (a full disk, no file
-  descriptors left) are outside the fake server.
 
 When a test needs a behaviour that isn't here, add it to the kit (see
 [Development](Development#adding-a-behaviour)).

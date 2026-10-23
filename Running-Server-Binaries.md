@@ -15,6 +15,7 @@ SIGKILL).
 | `StopTimeout` | SIGTERM, then SIGKILL after this long; 0 = 5s |
 | `Deadline` | the wait for readiness and pipe deadlines; 0 = the hang guard |
 | `Logs` | files (relative to `Dir`) to print when the test fails |
+| `Ulimit` | resource limits, each as the shell's `ulimit` takes it: `"-n 16"`, `"-f 64"`, ... (since v0.5.0) |
 
 ## TCP
 
@@ -42,6 +43,29 @@ if _, err := c.ReadGreeting(); err != nil {
 ```
 
 `p.Conn()` is a `net.Conn` over the pipes; deadlines work on it.
+
+## Resource limits
+
+`Ulimit` starts the binary through `/bin/sh`, which sets the limits and then
+`exec`s it, so the PID and the signals stay the binary's. Each entry is
+`-<letter> <number>` or `-<letter> unlimited`; anything else fails the test.
+
+```go
+p := proc.StartStdio(t, proc.Options{
+	Path:   "../../src/myserver",
+	Args:   []string{"-i"},
+	Ulimit: []string{"-n 16", "-f 64"}, // 16 open files, files up to 64 blocks of 512 bytes
+})
+```
+
+- `-n` (open files) makes the server run out of file descriptors.
+- `-f` (file size, in 512-byte blocks for `sh`) makes writes beyond it fail
+  with EFBIG, as writes fail on a full disk. The process also gets SIGXFSZ,
+  which ends it unless it ignores that signal.
+
+NewsCache's [spoolfull_test.go](https://github.com/go-while/NewsCache/blob/main/tests/e2e/spoolfull_test.go)
+uses both, and a small tmpfs in a user namespace for a real full disk where
+the system allows one.
 
 ## Process
 

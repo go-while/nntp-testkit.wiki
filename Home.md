@@ -24,7 +24,7 @@ C++ server runs under `proc`, the strict client talks to it, and a
 
 ## Releases
 
-The current release is **v0.4.1** (2026-10-22). See
+The current release is **v0.5.0** (2026-10-23). See
 [[Releases and Versioning]].
 
 ```sh
@@ -37,7 +37,7 @@ go get github.com/go-while/nntp-testkit@latest
 |---|---|
 | [[Getting Started]] | Install, a first test, the hang guard, testing a server binary |
 | [[Fake Server]] | Script, Handler and Store mode, options, what the server records, TLS, the streaming peer |
-| [[Store and Groups]] | Groups, articles, numbering, expiry and cancels, `StoreOptions` |
+| [[Store and Groups]] | Groups, articles, numbering, expiry and cancels, generated groups of any size, `StoreOptions` |
 | [[NNTP Commands]] | The commands the Store server answers, and its reply codes |
 | [[Faults]] | Delays, overrides, cut and slow replies, endless replies |
 | [[Real World Server Behaviours]] | Which quirks of real servers can be simulated, and what is missing |
