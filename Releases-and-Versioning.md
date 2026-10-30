@@ -19,6 +19,10 @@ says what to do once Go 1.28 is out.
 
 | Version | Date | Changes |
 |---|---|---|
+| **v0.10.0** | 2026-10-30 | `conformance.Options.StrictOverviewFmt` and `-strict-overview-fmt` in `cmd/nntp-conformance`: LIST OVERVIEW.FMT and OVER must use RFC 3977's `:bytes` and `:lines`; by default the older `Bytes:`/`Lines:` the RFC still allows are accepted |
+| **v0.9.0** | 2026-10-25 | `yenc`: yEnc-encoded test posts. `Encode` (single part), `EncodeParts` (multi-part); options for line length, raw dots and spaces, extra escapes and broken posts (no `=ybegin`/`=yend`, wrong size or CRC); `Data` in four reproducible profiles (random, plain, escapes, edges); `Generator` fills a fake-server group with such posts |
+| **v0.8.0** | 2026-10-25 | `conformance` and `cmd/nntp-conformance`: black-box checks of a server against RFC 3977 (reader commands), RFC 4643 (AUTHINFO) and RFC 4644 (streaming, IHAVE), each passed, failed or skipped with a detail. Fake server: HDR and XHDR in Store mode, LIST HEADERS, `NoHdr`/`NoXhdr` and a `HdrLines` hook; a peer server no longer lists READER, answers MODE READER with 502 and AUTHINFO with 482 or 502 (RFC 4643) |
+| **v0.7.1** | 2026-10-24 | COMPRESS DEFLATE: the client and the fake server send each compressed command or reply in one socket write, so a server that answers and closes (nnrpd on QUIT) no longer makes the client's write fail with EPIPE/ECONNRESET; `internal/inflate` stops after its output failed |
 | **v0.7.0** | 2026-10-23 | COMPRESS DEFLATE (RFC 8054): `client.Conn.TryCompress`, `Compress`, `StartCompress`, `Compressed` (an own inflater that also reads zlib's partial flush, as INN's nnrpd sends it); `fakeserver.Conn.StartCompress`, `StartCompressOutputOnly`, `Compressed`; `StoreOptions.Compress`, `CompressOutputOnly`; `PeerOptions.Compress`, `CompressOutputOnly`; `Step.Compress` |
 | **v0.6.0** | 2026-10-23 | `PeerHandler` answers IHAVE (`435`, `436` with `PeerOptions.Defer436Once`, `335` then `235`/`437`); `PeerOptions.Reject` (TAKETHIS 439, IHAVE 437 after the article) and `NoStream` (MODE STREAM 501, CHECK/TAKETHIS 500); CAPABILITIES of the peer lists IHAVE. Store mode: NEWNEWS over the new `Article.Arrived`, `StoreOptions.NoNewnews`; HELP leaves out the commands `NoOver`, `NoXover` and `NoNewnews` turn off; `proc.Process.Done()`, a channel closed once the process exited (a bounded wait that never stops it) |
 | **v0.5.0** | 2026-10-23 | Generated groups: `Store.AddGenerated` with a `Generator` (articles made on demand, never stored, 10^7 and more), `SetGeneratedHigh`, `NumbersIn`, `GenLimit`, `GeneratedArticle`, `DefaultGenLimit`; `StoreOptions.OverviewFields` (overview records out of step with the articles); `proc.Options.Ulimit` (resource limits for the process: few file descriptors, a file size limit) |
@@ -32,5 +36,5 @@ says what to do once Go 1.28 is out.
 
 | Project | Uses |
 |---|---|
-| [NewsCache](https://github.com/go-while/NewsCache) | `tests/e2e` pins a version in its `go.mod` (v0.5.0 since its PR #70, 2026-10-23) |
+| [NewsCache](https://github.com/go-while/NewsCache) | `tests/e2e` pins a version in its `go.mod` (v0.9.0 since its PR #218, 2026-10-30); its e2e suite runs the `conformance` checks against the real daemon |
 | [INN fork](https://github.com/go-while/inn/tree/e2e) | `tests/e2e`: end-to-end tests of innd, nnrpd, innfeed, innxmit, getlist and pullnews (v0.7.0) |
