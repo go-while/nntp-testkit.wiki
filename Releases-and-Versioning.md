@@ -36,5 +36,5 @@ says what to do once Go 1.28 is out.
 
 | Project | Uses |
 |---|---|
-| [NewsCache](https://github.com/go-while/NewsCache) | `tests/e2e` pins a version in its `go.mod` (v0.9.0 since its PR #218, 2026-10-30); its e2e suite runs the `conformance` checks against the real daemon |
+| [NewsCache](https://github.com/go-while/NewsCache) | `tests/e2e` pins a version in its `go.mod` (v0.10.0 since its PR #232, 2026-10-30); its e2e suite runs the `conformance` checks against the real daemon, with `StrictOverviewFmt` |
 | [INN fork](https://github.com/go-while/inn/tree/e2e) | `tests/e2e`: end-to-end tests of innd, nnrpd, innfeed, innxmit, getlist and pullnews (v0.7.0) |
